@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ultimate Robot Controller</title>
+<style>
+body {
+  margin:0; 
+  background: linear-gradient(135deg, #0b1120 0%, #1e293b 100%); 
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+  color: white; 
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; 
+  padding-bottom: 30px; overflow-x: hidden; overflow-y: auto;
+}
+h2 {margin-top: 35px; font-weight: 300; letter-spacing: 1.5px; color: #f8fafc; text-transform: uppercase; font-size: 22px;}
+#status-draw, #status-live, #status-gesture {margin-top:10px; font-size: 14px; font-weight: 600; color: #38bdf8; text-align:center; letter-spacing: 0.5px;}
+
+/* Screens */
+.screen { display: none; flex-direction: column; align-items: center; width: 100%; }
+#screen-menu { display: flex; justify-content: center; margin-top: 60px; gap: 15px;}
+
+/* Buttons */
+button {
+  padding:16px 28px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+  font-size:15px; font-weight:600; text-transform: uppercase; letter-spacing: 1px;
+  background: rgba(59, 130, 246, 0.85); color:white; cursor:pointer;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2); backdrop-filter: blur(8px);
+  transition: all 0.2s ease; user-select: none;
+}
+button:active {transform: translateY(3px); box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
+button:disabled {background: rgba(71, 85, 105, 0.8); cursor:not-allowed; box-shadow:none; color: #94a3b8;}
+
+.btn-secondary {background: rgba(100, 116, 139, 0.8);}
+.btn-menu {font-size: 16px; padding: 22px 30px; width: 280px; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255,255,255,0.05);}
+.btn-menu:hover {background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.5);}
+.back-btn {margin-top: 30px; background: rgba(239, 68, 68, 0.8); padding: 12px 24px; font-size: 14px;}
+
+/* Glove Buttons */
+.btn-activate { background: rgba(34, 197, 94, 0.85); padding: 20px 40px; font-size: 16px; width: 85%; max-width: 320px; margin-top: 25px;}
+.btn-deactivate { background: rgba(239, 68, 68, 0.85); padding: 20px 40px; font-size: 16px; width: 85%; max-width: 320px; margin-top: 25px;}
+
+/* Info Boxes */
+.info-box { background: rgba(30, 41, 59, 0.6); padding: 20px; border-radius: 16px; margin: 20px; text-align: center; border: 1px solid rgba(255,255,255,0.05); backdrop-filter: blur(8px); box-shadow: 0 10px 25px rgba(0,0,0,0.2); width: 85%; max-width: 400px;}
+.info-box p { margin: 8px 0; line-height: 1.5; color: #cbd5e1; font-size: 15px;}
+.info-box b { color: #4ade80; font-weight: 600; }
+
+/* Draw Mode */
+canvas {background: rgba(30, 41, 59, 0.8); border-radius:20px; margin-top:15px; cursor: crosshair; touch-action:none; box-shadow: inset 0 0 20px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.05);}
+.controls {margin:20px 15px; display:flex; gap:15px;}
+
+/* Live Trackpad Mode */
+#joy-container { width: 260px; height: 260px; background: rgba(30, 41, 59, 0.6); border-radius: 50%; 
+margin-top: 40px; position: relative; display: flex; justify-content: center; align-items: center; cursor: grab;
+box-shadow: inset 0 0 30px rgba(0,0,0,0.6), 0 0 20px rgba(56,189,248,0.1); border: 1px solid rgba(255,255,255,0.05); touch-action: none; backdrop-filter: blur(4px);}
+#joy-container:active { cursor: grabbing; }
+#joy-puck { width: 80px; height: 80px; background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7); border-radius: 50%; position: absolute;
+box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 10px rgba(255,255,255,0.5); pointer-events: none; transition: transform 0.05s ease-out;}
+
+/* Settings Panel Styles */
+.settings {background: rgba(30, 41, 59, 0.6); padding: 25px 25px; border-radius: 16px; margin-top: 30px;
+width: 85%; max-width: 500px; box-sizing: border-box; box-shadow: 0 10px 25px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.05); backdrop-filter: blur(8px);}
+.settings h3 {margin-top: 0; margin-bottom: 25px; color: #f8fafc; font-size: 14px; text-align: center; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;}
+.slider-container { display: flex; flex-direction: column; margin-bottom: 20px; }
+.slider-container label { font-size: 13px; margin-bottom: 8px; display: flex; justify-content: space-between; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;}
+.slider-container input[type=range] { width: 100%; accent-color: #38bdf8; height: 6px; border-radius: 3px; background: #0f172a; outline: none; -webkit-appearance: none;}
+.slider-container input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #38bdf8; cursor: pointer; }
+.val-badge { background: #0f172a; padding: 3px 10px; border-radius: 8px; color: #38bdf8; font-weight: 700;}
+
+/* Obstacle Banner */
+#obs-banner { display: none; width: 100%; background: rgba(220, 38, 38, 0.95); color: white; text-align: center; padding: 18px; font-weight: 700; font-size: 15px; letter-spacing: 1px; position: fixed; top: 0; left: 0; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.5); backdrop-filter: blur(10px); text-transform: uppercase;}
+</style>
+</head>
+<body>
+
+<div id="obs-banner">⚠ AI CAMERA DETECTED OBSTACLE - BRAKES APPLIED ⚠</div>
+
+<div id="screen-menu" class="screen">
+  <h2>Select Drive Mode</h2>
+  <button class="btn-menu" onclick="switchScreen('screen-draw')">Draw Path</button>
+  <button class="btn-menu" onclick="switchScreen('screen-live')">Live Trackpad</button>
+  <button class="btn-menu" onclick="switchScreen('screen-gesture')">Gesture Glove</button>
+  <button class="btn-menu" onclick="switchScreen('screen-ai')">AI Auto-Park</button>
+</div>
+
+<div id="screen-draw" class="screen">
+  <h2>Draw Path</h2>
+  <div id="status-draw">Status: Waiting for path...</div>
+  <canvas id="canvas"></canvas>
+  
+  <div class="controls">
+    <button class="btn-secondary" id="clearBtn" onclick="clearCanvas()">Clear</button>
+    <button id="sendBtn" onclick="sendPath()">Execute</button>
+  </div>
+  <button class="back-btn" onclick="switchScreen('screen-menu')">Back to Menu</button>
+</div>
+
+<div id="screen-live" class="screen">
+  <h2>Live Trackpad</h2>
+  <div id="status-live">Status: Ready. Drag to move!</div>
+  
+  <div id="joy-container">
+    <div id="joy-puck"></div>
+  </div>
+
+  <button class="back-btn" onclick="switchScreen('screen-menu')">Back to Menu</button>
+</div>
+
+<div id="screen-gesture" class="screen">
+  <h2>Gesture Glove</h2>
+  <div class="info-box">
+    <p>Arduino Glove is waiting for your command.</p>
+    <p>When you click Power ON, the Glove will turn <b>Green</b> and start driving the car.</p>
+  </div>
+  
+  <div id="status-gesture">Status: Glove is Disabled (Red)</div>
+  <button id="gloveToggleBtn" class="btn-activate" onclick="toggleGlove()">Power ON Glove</button>
+
+  <button class="back-btn" onclick="switchScreen('screen-menu')">Back to Menu</button>
+</div>
+
+<div id="screen-ai" class="screen">
+  <h2>Auto-Park System</h2>
+  <div class="info-box" style="margin-top: 10px;">
+    <p style="margin:0; font-size:16px; color: #f8fafc;">Memory Used: <span id="tele-mem" style="color:#38bdf8; font-weight:bold; font-size: 18px;">0</span> / 200</p>
+    <p style="font-size: 13px; color: #94a3b8; margin-top: 10px;">Records your path to perfectly reverse it.</p>
+  </div>
+  <button class="btn-secondary" onclick="resetOdometry()" style="width: 85%; max-width: 320px; margin-top: 10px;">Mark Parking Base Here</button>
+  <button class="btn-activate" onclick="startAutoPark()">Initiate Auto-Park</button>
+  <button class="back-btn" onclick="switchScreen('screen-menu')">Back to Menu</button>
+</div>
+
+<div class="settings" id="settings-panel" style="display:none;">
+  <h3>Live Tuning Parameters</h3>
+  
+  <div class="slider-container" id="setting-track">
+    <label>Turn Friction (Track Width) <span class="val-badge" id="twVal">100</span></label>
+    <input type="range" id="trackWidth" min="20" max="250" value="100" oninput="document.getElementById('twVal').innerText=this.value">
+  </div>
+  
+  <div class="slider-container" id="setting-speed">
+    <label>Distance Scaler (Speed Factor) <span class="val-badge" id="sfVal">5.0</span></label>
+    <input type="range" id="speedFactor" min="1.0" max="15.0" step="0.5" value="5.0" oninput="document.getElementById('sfVal').innerText=this.value">
+  </div>
+  
+  <div class="slider-container">
+    <label>Floor Deadzone (Min Power) <span class="val-badge" id="mpVal">130</span></label>
+    <input type="range" id="minPower" min="50" max="255" value="130" oninput="document.getElementById('mpVal').innerText=this.value" onchange="updateParams()">
+  </div>
+  
+  <button id="servoToggleBtn" class="btn-secondary" style="width:100%; margin-top:15px; background: rgba(139, 92, 246, 0.85);" onclick="toggleServo()">Toggle Servo: 90°</button>
+</div>
+
+<script>
+// ================= NAVIGATION =================
+function switchScreen(screenId) {
+  try {
+    var screens = document.getElementsByClassName('screen');
+    for(var i = 0; i < screens.length; i++) {
+      screens[i].style.display = 'none';
+    }
+    
+    var targetScreen = document.getElementById(screenId);
+    if (targetScreen) targetScreen.style.display = 'flex';
+    
+    var settings = document.getElementById('settings-panel');
+    if (settings) {
+      if(screenId === 'screen-menu') {
+        settings.style.display = 'none';
+      } else {
+        settings.style.display = 'block';
+        var trk = document.getElementById('setting-track');
+        var spd = document.getElementById('setting-speed');
+        
+        if(screenId === 'screen-live' || screenId === 'screen-gesture' || screenId === 'screen-ai') {
+          if (trk) trk.style.display = 'none';
+          if (spd) spd.style.display = 'none';
+        } else {
+          if (trk) trk.style.display = 'flex';
+          if (spd) spd.style.display = 'flex';
+        }
+      }
+    }
+  } catch(e) {
+    console.error("UI Error: " + e.message); 
+  }
+}
+
+// Start on menu
+switchScreen('screen-menu');
+
+// ================= GLOVE TOGGLE LOGIC =================
+let gloveIsActive = false;
+
+function toggleGlove() {
+  gloveIsActive = !gloveIsActive;
+  let btn = document.getElementById('gloveToggleBtn');
+  let stat = document.getElementById('status-gesture');
+  
+  if (gloveIsActive) {
+    btn.className = "btn-deactivate";
+    btn.innerText = "Power OFF Glove";
+    stat.innerText = "Status: Glove ACTIVE! (Green) Move your hand.";
+  } else {
+    btn.className = "btn-activate";
+    btn.innerText = "Power ON Glove";
+    stat.innerText = "Status: Glove is Disabled (Red)";
+  }
+  
+  fetch("/glove/toggle", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({active: gloveIsActive})
+  }).catch(e => console.log(e));
+}
+
+// ================= DRAW MODE LOGIC =================
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+canvas.width=window.innerWidth*0.9;
+if(canvas.width > 500) canvas.width = 500;
+canvas.height=window.innerHeight*0.4; 
+
+let drawing=false;
+let path=[];
+let lastX = 0, lastY = 0;
+const minDistance = 15; 
+const maxPoints = 150; 
+
+function getEventPos(e) {
+  const r = canvas.getBoundingClientRect();
+  if(e.touches && e.touches.length > 0) {
+    return {x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top};
+  } else {
+    return {x: e.clientX - r.left, y: e.clientY - r.top};
+  }
+}
+
+function startDraw(e) {
+  drawing = true; 
+  path = []; 
+  const pos = getEventPos(e);
+  lastX = pos.x; lastY = pos.y;
+  path.push({x: lastX, y: lastY});
+  redrawPath();
+}
+
+function moveDraw(e) {
+  if(!drawing) return;
+  e.preventDefault();
+  const pos = getEventPos(e);
+  
+  const dist = Math.hypot(pos.x - lastX, pos.y - lastY);
+  if (dist > minDistance && path.length < maxPoints) {
+    path.push({x: pos.x, y: pos.y});
+    lastX = pos.x;
+    lastY = pos.y;
+    redrawPath();
+  }
+}
+
+function stopDraw() { drawing = false; }
+
+canvas.addEventListener("mousedown", startDraw);
+canvas.addEventListener("mousemove", moveDraw);
+canvas.addEventListener("mouseup", stopDraw);
+canvas.addEventListener("mouseleave", stopDraw);
+
+canvas.addEventListener("touchstart", startDraw, {passive: false});
+canvas.addEventListener("touchmove", moveDraw, {passive: false});
+canvas.addEventListener("touchend", stopDraw);
+
+function redrawPath() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(path.length < 2) return;
+  
+  ctx.beginPath();
+  ctx.lineWidth=6;
+  ctx.lineCap="round";
+  ctx.lineJoin="round";
+  ctx.strokeStyle="#38bdf8";
+  
+  ctx.moveTo(path[0].x, path[0].y);
+  for(let i=1; i<path.length; i++){
+    ctx.lineTo(path[i].x, path[i].y);
+  }
+  ctx.stroke();
+  
+  if(path.length >= maxPoints) {
+    document.getElementById('status-draw').innerText = "Path limit reached!";
+  }
+}
+
+function clearCanvas(){
+  path=[];
+  redrawPath();
+  document.getElementById('status-draw').innerText = "Status: Cleared.";
+}
+
+function sendPath(){
+  if(path.length < 2) { alert("Draw a path first!"); return; }
+  
+  document.getElementById('status-draw').innerText = "Status: Sending to robot...";
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('clearBtn').disabled = true;
+
+  const payload = {
+    params: {
+      trackWidth: parseFloat(document.getElementById('trackWidth').value),
+      speedFactor: parseFloat(document.getElementById('speedFactor').value),
+      minPower: parseInt(document.getElementById('minPower').value)
+    },
+    path: path
+  };
+
+  fetch("/path",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  })
+  .then(function(response) {
+    if(!response.ok) throw new Error("Server error");
+    return response.text();
+  })
+  .then(function(data) {
+    document.getElementById('status-draw').innerText = "Status: Robot is executing...";
+    animateMovement();
+  })
+  .catch(function(err) {
+    document.getElementById('status-draw').innerText = "Status: Error! Try shorter path.";
+    resetButtons();
+  });
+}
+
+function animateMovement() {
+  let i = 1; 
+  let prev_theta = 0;
+  let isFirst = true;
+  const trackWidth = parseFloat(document.getElementById('trackWidth').value); 
+  const speedFactor = parseFloat(document.getElementById('speedFactor').value);  
+
+  function step() {
+    if(i >= path.length) {
+      document.getElementById('status-draw').innerText = "Status: Finished path!";
+      resetButtons();
+      return;
+    }
+
+    let dx = path[i].x - path[i-1].x;
+    let dy = path[i].y - path[i-1].y;
+    let d = Math.hypot(dx, dy);
+    let theta = Math.atan2(dy, dx);
+
+    let delta_theta = 0;
+    if (!isFirst) {
+      delta_theta = theta - prev_theta;
+      while(delta_theta > Math.PI) delta_theta -= 2*Math.PI;
+      while(delta_theta < -Math.PI) delta_theta += 2*Math.PI;
+    } else { isFirst = false; }
+    prev_theta = theta;
+
+    let dL = d + (delta_theta * trackWidth / 2.0);
+    let dR = d - (delta_theta * trackWidth / 2.0);
+    let maxD = Math.max(Math.abs(dL), Math.abs(dR));
+    let segmentTime = Math.max(25, Math.floor(maxD * speedFactor)); 
+
+    redrawPath();
+    ctx.beginPath();
+    ctx.arc(path[i].x, path[i].y, 12, 0, Math.PI*2);
+    ctx.fillStyle = "#facc15"; 
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    i++;
+    setTimeout(step, segmentTime);
+  }
+  step(); 
+}
+
+function resetButtons() {
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('clearBtn').disabled = false;
+}
+
+// ================= LIVE TRACKPAD LOGIC =================
+const joyContainer = document.getElementById("joy-container");
+const joyPuck = document.getElementById("joy-puck");
+let joyActive = false;
+let joyX = 0, joyY = 0; 
+
+function updateJoy(e) {
+  if(!joyActive) return;
+  e.preventDefault();
+  let clientX = e.clientX;
+  let clientY = e.clientY;
+  
+  if(e.touches && e.touches.length > 0) {
+    clientX = e.touches[0].clientX;
+    clientY = e.touches[0].clientY;
+  }
+  
+  let rect = joyContainer.getBoundingClientRect();
+  let centerX = rect.left + rect.width / 2;
+  let centerY = rect.top + rect.height / 2;
+  let maxRadius = rect.width / 2;
+
+  let dx = clientX - centerX;
+  let dy = clientY - centerY;
+  let dist = Math.hypot(dx, dy);
+
+  if(dist > maxRadius) {
+    dx = (dx / dist) * maxRadius;
+    dy = (dy / dist) * maxRadius;
+  }
+
+  joyPuck.style.transform = `translate(${dx}px, ${dy}px)`;
+
+  joyX = dx / maxRadius;
+  joyY = -(dy / maxRadius);
+  
+  document.getElementById('status-live').innerText = `X: ${joyX.toFixed(2)} | Y: ${joyY.toFixed(2)}`;
+}
+
+function stopJoy() {
+  if(!joyActive) return;
+  joyActive = false;
+  joyX = 0; joyY = 0;
+  joyPuck.style.transform = `translate(0px, 0px)`;
+  document.getElementById('status-live').innerText = "Status: Stopped.";
+  sendLiveCommand(); 
+}
+
+// Mouse Events
+joyContainer.addEventListener("mousedown", function(e) { joyActive = true; updateJoy(e); });
+window.addEventListener("mousemove", updateJoy, {passive: false});
+window.addEventListener("mouseup", stopJoy);
+
+// Touch Events
+joyContainer.addEventListener("touchstart", function(e) { joyActive = true; updateJoy(e); }, {passive: false});
+joyContainer.addEventListener("touchmove", updateJoy, {passive: false});
+joyContainer.addEventListener("touchend", stopJoy);
+
+setInterval(function() {
+  if(joyActive) { sendLiveCommand(); }
+}, 100);
+
+function sendLiveCommand() {
+  const payload = {
+    x: joyX,
+    y: joyY,
+    minPower: parseInt(document.getElementById('minPower').value)
+  };
+  fetch("/live", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(payload)
+  }).catch(function(e) { console.log(e); });
+}
+
+function updateParams() {
+  fetch("/setParams", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({ minPower: parseInt(document.getElementById('minPower').value) })
+  });
+}
+
+// ================= SERVO TOGGLE LOGIC =================
+let currentServoAngle = 90;
+function toggleServo() {
+  currentServoAngle = (currentServoAngle === 90) ? 0 : 90;
+  document.getElementById('servoToggleBtn').innerText = `Toggle Servo: ${currentServoAngle}°`;
+  
+  fetch("/servo", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({angle: currentServoAngle})
+  }).catch(e => console.log(e));
+}
+
+
+// ================= AI & SENSOR POLLING =================
+setInterval(() => {
+  fetch("/status").then(r => r.json()).then(data => {
+    // Show or hide the red obstacle banner
+    document.getElementById('obs-banner').style.display = data.obstacle ? 'block' : 'none';
+    
+    // Update Auto-Park breadcrumb count
+    if(document.getElementById('tele-mem')) {
+      document.getElementById('tele-mem').innerText = data.memory;
+    }
+  }).catch(e => {});
+}, 500);
+
+function resetOdometry() { fetch("/odom/reset", {method:"POST"}); }
+function startAutoPark() { fetch("/odom/park", {method:"POST"}); }
+
+</script>
+</body>
+</html>
